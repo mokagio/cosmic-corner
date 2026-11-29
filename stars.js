@@ -25,21 +25,7 @@
   // Fixed seed: a random field changes on every reload, so no two screenshots
   // are comparable and there is no way to tell a tweak from the shuffle.
   const SEED = 20260901;
-  const mulberry32 = (a) => () => {
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-  const random = mulberry32(SEED);
-
-  const STAR_POOL = Array.from({ length: 900 }, () => ({
-    x: random(),
-    y: random(),
-    z: 0.15 + random() * 0.85,
-    phase: random() * Math.PI * 2,
-    color: PALETTE[Math.floor(random() * PALETTE.length)],
-  }));
+  const STAR_POOL = ccSky.starPool(ccSky.mulberry32(SEED), PALETTE, 900);
 
   function resize() {
     const scale = Math.min(devicePixelRatio || 1, 2);
@@ -49,27 +35,17 @@
     canvas.height = height * scale;
     context.setTransform(scale, 0, 0, scale, 0, 0);
     // Slicing a fixed pool keeps the sky steady across a resize.
-    stars = STAR_POOL.slice(
-      0,
-      Math.min(STAR_POOL.length, Math.round((width * height) / 1500)),
-    );
+    stars = STAR_POOL.slice(0, ccSky.starCount(width, height, STAR_POOL.length));
   }
-
-  const wrap = (v, max) => ((v % max) + max) % max;
 
   function draw(time) {
     context.clearRect(0, 0, width, height);
+    const view = { width, height, pointer, scrollY: scroll.y, time, still: still.matches };
     stars.forEach((star) => {
-      const layer = star.z ** 2;
-      const twinkle = still.matches ? 0 : Math.sin(time / 2400 + star.phase) * 0.07;
-      const x = star.x * width + (pointer.x - 0.5) * 105 * layer;
-      const y = wrap(
-        star.y * height + (pointer.y - 0.5) * 68 * layer - scroll.y * 0.075 * layer,
-        height,
-      );
-      context.fillStyle = `rgba(${star.color},${0.14 + star.z * 0.4 + twinkle})`;
+      const { x, y, radius, alpha } = ccSky.place(star, view);
+      context.fillStyle = `rgba(${star.color},${alpha})`;
       context.beginPath();
-      context.arc(x, y, star.z * (1.25 + 0.7 * layer), 0, Math.PI * 2);
+      context.arc(x, y, radius, 0, Math.PI * 2);
       context.fill();
     });
   }
